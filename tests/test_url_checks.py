@@ -44,11 +44,11 @@ class UrlCheckTests(unittest.TestCase):
         assessment = prepare_assessment("https://my--domain.a.b.c.d.example")
         self.assertEqual(assessment.reason_codes, ["HOSTNAME_HAS_HYPHEN", "MANY_HOSTNAME_LABELS"])
 
-    def test_no_triggers_does_not_create_a_verdict(self):
+    def test_no_triggers_produces_zero_indicator_verdict(self):
         assessment = prepare_assessment("https://example.com")
         self.assertEqual(assessment.reason_codes, [])
-        self.assertIsNone(assessment.score)
-        self.assertIsNone(assessment.verdict)
+        self.assertEqual(assessment.score, 0)
+        self.assertEqual(assessment.verdict, "No suspicious indicators detected")
 
     def test_repeated_assessments_are_consistent_and_independent(self):
         first = prepare_assessment("http://my-domain.example")

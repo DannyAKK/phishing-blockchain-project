@@ -86,10 +86,11 @@ class CliTests(unittest.TestCase):
 
     def test_success_output(self):
         output = self.run_cli("https://Example.com/Login?Ref=Test")
-        self.assertIn("Input type: HTTPS URL", output)
-        self.assertIn("Hostname: example.com", output)
-        self.assertIn("This confirms supported syntax only.", output)
-        self.assertIn("Scoring and phishing verdicts are not implemented yet.", output)
+        self.assertIn("Type:      HTTPS URL", output)
+        self.assertIn("Hostname:  example.com", output)
+        self.assertIn("Input:     https://Example.com/Login?Ref=Test", output)
+        self.assertIn("Score:    0 / 4", output)
+        self.assertIn("Verdict:  No suspicious indicators detected", output)
 
     def test_expected_failures_have_no_traceback_or_assessment(self):
         for supplied in ("", "example..com", "ftp://example.com", "http://[bad"):
@@ -98,6 +99,8 @@ class CliTests(unittest.TestCase):
                 self.assertNotIn("Traceback", output)
                 self.assertNotIn("Input accepted", output)
                 self.assertNotIn("Hostname:", output)
+                self.assertNotIn("Score:", output)
+                self.assertNotIn("Verdict:", output)
                 self.assertTrue(output.strip())
 
     def test_eof_and_keyboard_interrupt(self):

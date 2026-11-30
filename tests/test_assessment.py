@@ -1,4 +1,4 @@
-"""Tests for preparation without premature assessment results."""
+"""Tests for validation, checks, scoring and CLI integration."""
 
 import contextlib
 import io
@@ -26,8 +26,9 @@ class AssessmentTests(unittest.TestCase):
         assessment = prepare_assessment("example.com")
         self.assertEqual(assessment.reason_codes, [])
         self.assertEqual(len(assessment.check_results), 3)
-        self.assertIsNone(assessment.score)
-        self.assertIsNone(assessment.verdict)
+        self.assertEqual(assessment.score, 0)
+        self.assertEqual(assessment.verdict, "No suspicious indicators detected")
+        self.assertEqual(assessment.score_contributions, {})
         self.assertIsNone(assessment.registry_status)
 
     def test_invalid_input_does_not_produce_assessment(self):
@@ -42,9 +43,13 @@ class AssessmentTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 main.main()
         displayed = output.getvalue()
-        self.assertIn("Hostname: example.com", displayed)
-        self.assertIn("Scoring and phishing verdicts are not implemented yet.", displayed)
-        for label in ("Score:", "Verdict:", "Registry status:", ": None"):
+        self.assertIn("Hostname:  example.com", displayed)
+        self.assertIn("Score:    0 / 4", displayed)
+        self.assertIn("Verdict:  No suspicious indicators detected", displayed)
+        self.assertIn("Experimental score, not a probability.", displayed)
+        self.assertIn("[Not applicable] HTTP scheme", displayed)
+        self.assertIn("- None of these three indicators were triggered.", displayed)
+        for label in ("Registry status:", ": None"):
             self.assertNotIn(label, displayed)
 
     def test_triggered_reasons_are_populated_in_order(self):
@@ -52,8 +57,8 @@ class AssessmentTests(unittest.TestCase):
         self.assertEqual(assessment.reason_codes, [
             "HTTP_SCHEME", "HOSTNAME_HAS_HYPHEN", "MANY_HOSTNAME_LABELS",
         ])
-        self.assertIsNone(assessment.score)
-        self.assertIsNone(assessment.verdict)
+        self.assertEqual(assessment.score, 4)
+        self.assertEqual(assessment.verdict, "Likely phishing")
 
     def test_cli_displays_check_statuses_and_explanations(self):
         output = io.StringIO()
@@ -61,10 +66,26 @@ class AssessmentTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 main.main()
         displayed = output.getvalue()
-        self.assertIn("HTTP_SCHEME: triggered", displayed)
-        self.assertIn("HOSTNAME_HAS_HYPHEN: triggered", displayed)
-        self.assertIn("MANY_HOSTNAME_LABELS: not triggered", displayed)
+        self.assertRegex(displayed, r"\[Triggered\]\s+HTTP scheme\s+\+1")
+        self.assertRegex(displayed, r"\[Triggered\]\s+Hyphen in hostname\s+\+1")
+        self.assertRegex(displayed, r"\[Not triggered\]\s+Five or more hostname labels")
         self.assertIn("legitimate hostnames can also contain hyphens", displayed)
+        self.assertIn("Score:    2 / 4", displayed)
+        self.assertIn("Verdict:  Suspicious", displayed)
+        self.assertIn("- HTTP_SCHEME:", displayed)
+        self.assertIn("- HOSTNAME_HAS_HYPHEN:", displayed)
+        self.assertNotIn("- MANY_HOSTNAME_LABELS:", displayed)
+
+    def test_domain_not_applicable_check_does_not_score(self):
+        assessment = prepare_assessment("my-domain.example")
+        self.assertEqual(assessment.score_contributions, {"HOSTNAME_HAS_HYPHEN": 1})
+        self.assertEqual(assessment.score, 1)
+        self.assertEqual(assessment.verdict, "Suspicious")
+
+    def test_many_labels_with_http_reaches_three_point_boundary(self):
+        assessment = prepare_assessment("http://a.b.c.example.com")
+        self.assertEqual(assessment.score, 3)
+        self.assertEqual(assessment.verdict, "Likely phishing")
 
 
 if __name__ == "__main__":
