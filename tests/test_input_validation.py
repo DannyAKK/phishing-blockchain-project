@@ -89,7 +89,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("Input type: HTTPS URL", output)
         self.assertIn("Hostname: example.com", output)
         self.assertIn("This confirms supported syntax only.", output)
-        self.assertIn("Phishing assessment is not implemented yet.", output)
+        self.assertIn("Scoring and phishing verdicts are not implemented yet.", output)
 
     def test_expected_failures_have_no_traceback_or_assessment(self):
         for supplied in ("", "example..com", "ftp://example.com", "http://[bad"):

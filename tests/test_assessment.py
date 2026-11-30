@@ -24,7 +24,8 @@ class AssessmentTests(unittest.TestCase):
 
     def test_unperformed_results_are_unset(self):
         assessment = prepare_assessment("example.com")
-        self.assertIsNone(assessment.reason_codes)
+        self.assertEqual(assessment.reason_codes, [])
+        self.assertEqual(len(assessment.check_results), 3)
         self.assertIsNone(assessment.score)
         self.assertIsNone(assessment.verdict)
         self.assertIsNone(assessment.registry_status)
@@ -42,9 +43,28 @@ class AssessmentTests(unittest.TestCase):
                 main.main()
         displayed = output.getvalue()
         self.assertIn("Hostname: example.com", displayed)
-        self.assertIn("Phishing assessment is not implemented yet.", displayed)
-        for label in ("Score:", "Verdict:", "Registry status:", "None"):
+        self.assertIn("Scoring and phishing verdicts are not implemented yet.", displayed)
+        for label in ("Score:", "Verdict:", "Registry status:", ": None"):
             self.assertNotIn(label, displayed)
+
+    def test_triggered_reasons_are_populated_in_order(self):
+        assessment = prepare_assessment("http://a.b.c.my-domain.example/Path")
+        self.assertEqual(assessment.reason_codes, [
+            "HTTP_SCHEME", "HOSTNAME_HAS_HYPHEN", "MANY_HOSTNAME_LABELS",
+        ])
+        self.assertIsNone(assessment.score)
+        self.assertIsNone(assessment.verdict)
+
+    def test_cli_displays_check_statuses_and_explanations(self):
+        output = io.StringIO()
+        with patch("builtins.input", return_value="http://my-domain.example"):
+            with contextlib.redirect_stdout(output):
+                main.main()
+        displayed = output.getvalue()
+        self.assertIn("HTTP_SCHEME: triggered", displayed)
+        self.assertIn("HOSTNAME_HAS_HYPHEN: triggered", displayed)
+        self.assertIn("MANY_HOSTNAME_LABELS: not triggered", displayed)
+        self.assertIn("legitimate hostnames can also contain hyphens", displayed)
 
 
 if __name__ == "__main__":
